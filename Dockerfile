@@ -1,5 +1,10 @@
 # ── Stage 1: deps ─────────────────────────────────────────────────────────────
-FROM python:3.14-slim AS deps
+# uv native: dependencies come from the committed uv.lock (UV-STANDARD).
+FROM ghcr.io/astral-sh/uv:0.13.15-python3.14-trixie-slim AS deps
+
+ENV UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    UV_PROJECT_ENVIRONMENT=/usr/local
 
 WORKDIR /app
 
@@ -7,11 +12,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY api/ ./api/
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir ".[dev]"
+RUN uv lock --check && uv sync --locked --extra dev --no-editable
 
 # ── Stage 2: production ────────────────────────────────────────────────────────
 FROM python:3.14-slim AS production
