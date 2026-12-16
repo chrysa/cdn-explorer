@@ -19,7 +19,7 @@ export UID GID RUFF_CACHE_DIR MYPY_CACHE_DIR PYTHONPYCACHEPREFIX PYTEST_ADDOPTS
 
 .PHONY: help up up-dev down build test test-cov lint format typecheck pre-commit \
         install dev build-test-image docker-test docker-test-app docker-up \
-        docker-down ci logs clean
+        docker-down ci logs clean lock-check
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -94,4 +94,7 @@ clean: ## Remove build artifacts
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov coverage.xml app/dist
 
 # ─── CI gate ────────────────────────────────────
-ci: lint typecheck test ## Run the full local gate (lint + typecheck + test)
+lock-check: ## Check uv.lock is up to date with pyproject.toml
+	uv lock --check
+
+ci: lock-check lint typecheck test ## Run the full local gate (lock-check + lint + typecheck + test)
