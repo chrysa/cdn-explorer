@@ -36,7 +36,6 @@ details[open] .summary::before {
 
 .count {
   font-weight: 400;
-  opacity: 0.6;
   font-size: 0.8rem;
 }
 
@@ -58,7 +57,7 @@ details[open] .summary::before {
 }
 
 .lineDefault {
-  color: var(--color-text-muted, #888);
+  color: #a1a1aa; /* the log keeps a dark background in both themes */
 }
 
 .lineVisit {

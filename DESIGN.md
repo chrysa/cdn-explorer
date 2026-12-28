@@ -25,20 +25,20 @@
 | ---- | ------------------ | -------------- |
 | Developer or archivist browsing a public open-directory listing | Desktop browser, occasional use; phone use possible | 1. paste a listing URL and see its file tree · 2. find a file in the tree · 3. download one file or a selection |
 
-Primary action: **Explore** (submit the URL); after results, **Download N selected**.
+Primary action: **Explore** (submit the URL); after results, **Download N files**.
 
 ## 3. Journeys and navigation
 
 - **J1 — Explore a listing:** paste URL → Explore (button shows "Exploring…", disabled) →
-  "N files found" + tree + collapsible scan log. Failure: an inline `role="alert"` message with
-  the API detail; the URL stays in the field. **[implemented]**
+  "N files in M folders" + tree + collapsible scan log. Failure: an inline `role="alert"` message worded for
+  the reader with *Try again*; the URL stays in the field. **[implemented]**
   ([ExplorePage.tsx](app/src/pages/ExplorePage.tsx), [client.ts](app/src/api/client.ts))
 - **J2 — Download:** expand folders → download one file through the proxy, or tick several and
-  "Download N selected". **[implemented]** ([FileTree.tsx](app/src/components/FileTree.tsx))
+  "Download N files": one after the other, with progress, *Stop*, and a list of failures to retry. **[implemented]** ([FileTree.tsx](app/src/components/FileTree.tsx))
 - **J3 — Demo:** with `DEMO_MODE`, a persistent DEMO strip says fixture data is in use.
   **[implemented]** ([DemoBanner.tsx](app/src/components/DemoBanner.tsx))
 - **Information architecture:** one page, no router: header → URL form → results (meta line,
-  tree, scan log). A truncated crawl says "results truncated".
+  tree, scan log). A truncated crawl says the list is incomplete.
 - **Density:** compact tree rows (16 px indent per level) — content is a file listing of up to
   500 nodes.
 
@@ -58,7 +58,7 @@ Primary action: **Explore** (submit the URL); after results, **Download N select
 | Colour roles, themes, type, radius, shadow | [app/src/index.css](app/src/index.css) (`--color-*`, `--font-*`, `--radius`, `--shadow`) | light default, dark via `prefers-color-scheme`; roles in [app/DESIGN.md](app/DESIGN.md) |
 | Spacing, breakpoints | per-module literals, one 480 px breakpoint in [ExplorePage.module.css](app/src/pages/ExplorePage.module.css) | no spacing tokens yet |
 | Motion | literals (100–150 ms transitions) in the CSS modules | global reduced-motion block in `index.css` |
-| Components | [app/src/components/](app/src/components/) | `FileTree`, `ScanLog`, `DemoBanner`; icons from `lucide-react` |
+| Components | [app/src/components/](app/src/components/) | `FileTree`, `BatchStatus`, `ScanLog`, `DemoBanner`; icons from `lucide-react` |
 
 - **Shared contract:** `contract.css` not imported; `@chrysa/ui` not used.
 - **Design debt:** CSS-module fallbacks carry old literal colours (`#0070f3`, `#888`, `#333`)
@@ -72,10 +72,10 @@ Primary action: **Explore** (submit the URL); after results, **Download N select
 
   | State | Where it appears | Behaviour |
   | ----- | ---------------- | --------- |
-  | Loading | Explore button | label "Exploring…", button disabled; no placeholder for the tree |
-  | Empty | tree | "No files found at this URL." — no next action |
-  | Error | below the form | API message in `role="alert"`; retry = submit again, input kept |
-  | Offline / backend unreachable | — | same generic error; no banner |
+  | Loading | below the form | announced text and placeholder lines; button disabled |
+  | Empty | tree | says what kind of address works; an address that could not be read is said as such, with the scan log |
+  | Error | below the form | one sentence per case in `role="alert"`, *Try again*, input kept |
+  | Offline / backend unreachable | — | "The CDN Explorer server cannot be reached" |
   | Stale data | — | not applicable: each crawl is a fresh request |
   | Reconnect | — | not applicable |
 
@@ -85,16 +85,16 @@ Primary action: **Explore** (submit the URL); after results, **Download N select
 ## 7. Responsive and support conventions
 
 Single centred column; below 480 px the form stacks and the button becomes full width with a
-44 px minimum height. **[implemented]** No other size tested.
+44 px minimum height. **[implemented]** Rows are 32 px high, 44 px on touch; names wrap.
 
 ## 8. Accessibility
 
 - **Target:** WCAG 2.1 AA (canon floor).
 - **Keyboard:** native form, buttons, checkboxes, links and `<details>`; visible focus.
 - **Perception:** accent on fill uses `--color-accent-ink` for contrast; the scan log colours
-  lines but the glyphs (✔ ✗ ⚠ →) also carry meaning. Contrast not measured in this pass.
+  lines but the glyphs (✔ ✗ ⚠ →) also carry meaning. axe finds no contrast issue.
 - **Assistive technology:** labelled URL input, per-file "Select"/"Download" labels; folder
-  toggles are labelled only "toggle" and expose no `aria-expanded`. No screen-reader pass.
+  rows carry their name and `aria-expanded`; download progress is announced. No screen-reader pass.
 
 ## 9. Assets
 
@@ -118,13 +118,13 @@ No logo, favicon or image is shipped.
   | Date | Change | Checks run | Result | Not run, and why |
   | ---- | ------ | ---------- | ------ | ---------------- |
   | 2026-11-08 | contract written from the code | source review of `app/src` | gaps listed in §11 | no browser run: documentation-only change |
+  | 2026-12-28 | file tree, waiting, errors, batch download | browser scenarios with a mocked API; axe in light, dark and at 320 px | 0 axe issue, no overflow | real site: not used |
 
 ## 11. Open choices, known gaps and maintenance
 
 - **Known gaps (from the code, 2026-11-08):** fonts hotlinked from a third-party CDN instead of
-  served locally; no placeholder while crawling; empty state offers no next action; folder
-  toggle lacks a descriptive name and `aria-expanded`; no entrance motion (FE-053); stale
-  literal fallbacks in CSS modules; D-0002 out of date (§4); no browser, axe or viewport test.
+  served locally; no entrance motion (FE-053); stale
+  literal fallbacks in CSS modules; D-0002 out of date (§4); no automatic browser test.
 - **Open choices [proposed]:** vendor the three fonts as WOFF2 with their licence; record a
   decision superseding D-0002 with the Console persona.
 - **Maintenance:** any UI change updates this file or [app/DESIGN.md](app/DESIGN.md) in the

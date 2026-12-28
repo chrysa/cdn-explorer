@@ -1,72 +1,103 @@
-.list {
+.list,
+.nested {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.node {
-  user-select: none;
+.nested {
+  margin-left: 11px;
+  padding-left: 8px;
+  border-left: 1px solid var(--color-grid);
 }
 
-.row {
+.folder,
+.fileLabel {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 4px;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
   border-radius: var(--radius);
-  font-size: 13px;
-  cursor: default;
+  color: var(--color-fg);
+  font: 13px/1.4 var(--font-mono);
+  text-align: left;
+  cursor: pointer;
 }
 
-.row:hover {
-  background: var(--color-hover, #f0f0f0);
-}
-
-.chevron {
+.folder {
+  width: 100%;
   background: none;
   border: none;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  color: var(--color-muted, #888);
 }
 
-.chevronPlaceholder {
-  width: 14px;
-  flex-shrink: 0;
-}
-
-.icon {
-  color: var(--color-muted, #888);
+.file {
   display: flex;
   align-items: center;
+}
+
+.folder:hover,
+.file:hover {
+  background: var(--color-hover);
+}
+
+.folder svg,
+.fileLabel svg {
   flex-shrink: 0;
+  color: var(--color-muted);
 }
 
 .name {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  flex-shrink: 0;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .downloadBtn {
-  color: var(--color-muted, #888);
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-  padding: 2px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-muted);
   border-radius: var(--radius);
+  cursor: pointer;
 }
 
-.downloadBtn:hover {
-  color: var(--color-accent, #0070f3);
-  background: var(--color-hover, #f0f0f0);
+.downloadBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.empty {
-  color: var(--color-muted, #888);
-  font-size: 14px;
-  margin: 16px 0;
+.downloadBtn:hover:not(:disabled) {
+  color: var(--color-accent);
+}
+
+.emptyFolder {
+  margin: 4px 0 4px 30px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .folder,
+  .fileLabel {
+    min-height: 44px;
+  }
+
+  .downloadBtn {
+    width: 44px;
+    height: 44px;
+  }
 }

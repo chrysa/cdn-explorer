@@ -1,7 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { ExploreResponse } from "@/domain/types";
-import { exploreUrl, buildDownloadUrl } from "@/api/client";
+import { exploreUrl } from "@/api/client";
+import { flatten, plural } from "@/domain/files";
+import { useBatchDownload } from "@/hooks/useBatchDownload";
+import { BatchStatus } from "@/components/BatchStatus";
 import { FileTree } from "@/components/FileTree";
 import { ScanLog } from "@/components/ScanLog";
 import { Search, Download } from "lucide-react";
@@ -11,7 +14,9 @@ export function ExplorePage() {
   const [url, setUrl] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const { mutate, data, isPending, error, reset } = useMutation<
+  const batch = useBatchDownload();
+
+  const { mutate, data, isPending, error, reset, variables } = useMutation<
     ExploreResponse,
     Error,
     string
@@ -20,16 +25,23 @@ export function ExplorePage() {
     onSuccess: () => setSelected(new Set()),
   });
 
+  const clearBatch = batch.clear;
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
       if (url.trim()) {
         reset();
+        clearBatch();
         mutate(url.trim());
       }
     },
-    [url, mutate, reset],
+    [url, mutate, reset, clearBatch],
   );
+
+  const nodes = useMemo(() => flatten(data?.tree ?? []), [data]);
+  const files = nodes.filter((node) => !node.is_dir);
+  const chosen = files.filter((file) => selected.has(file.url));
+  const crawlFailed = data !== undefined && nodes.length === 0 && (data.log ?? []).some((line) => line.includes("✗"));
 
   const toggleSelected = useCallback((fileUrl: string) => {
     setSelected((prev) => {
@@ -42,15 +54,6 @@ export function ExplorePage() {
       return next;
     });
   }, []);
-
-  const downloadSelected = useCallback(() => {
-    selected.forEach((fileUrl) => {
-      const a = document.createElement("a");
-      a.href = buildDownloadUrl(fileUrl);
-      a.download = fileUrl.split("/").pop() ?? "file";
-      a.click();
-    });
-  }, [selected]);
 
   return (
     <main className={styles.page}>
@@ -72,14 +75,30 @@ export function ExplorePage() {
           aria-label="CDN URL"
         />
         <button className={styles.button} type="submit" disabled={isPending}>
-          <Search size={16} />
+          <Search size={16} aria-hidden />
           {isPending ? "Exploring…" : "Explore"}
         </button>
       </form>
 
       {error && (
         <div className={styles.error} role="alert">
-          {error.message}
+          <span>{error.message}</span>
+          {variables && (
+            <button type="button" className={styles.retry} onClick={() => mutate(variables)}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+
+      <p role="status" className={isPending ? styles.waiting : styles.srOnly}>
+        {isPending && "Exploring the folders. A large site can take a minute."}
+      </p>
+      {isPending && (
+        <div className={styles.skeleton} aria-hidden="true">
+          {[60, 45, 72, 38, 55].map((width) => (
+            <span key={width} style={{ width: `${width}%` }} />
+          ))}
         </div>
       )}
 
@@ -87,24 +106,36 @@ export function ExplorePage() {
         <section className={styles.results}>
           <div className={styles.resultsMeta}>
             <span>
-              <strong>{data.total_nodes}</strong> file
-              {data.total_nodes !== 1 ? "s" : ""} found
-              {data.truncated && " (results truncated — too many files)"}
+              <strong>{plural(files.length, "file")}</strong> in{" "}
+              {plural(nodes.length - files.length, "folder")}
+              {data.truncated && ". The list is incomplete: the site has too many files."}
             </span>
-            {selected.size > 0 && (
-              <button className={styles.downloadBtn} onClick={downloadSelected}>
-                <Download size={14} />
-                Download {selected.size} selected
+            {chosen.length > 0 && (
+              <button className={styles.downloadBtn} disabled={batch.state.running} onClick={() => void batch.start(chosen)}>
+                <Download size={14} aria-hidden />
+                Download {plural(chosen.length, "file")}
               </button>
             )}
           </div>
 
+          <BatchStatus state={batch.state} onStop={batch.stop} onRetry={(failed) => void batch.start(failed)} />
+
           <div className={styles.tree}>
-            <FileTree
-              nodes={data.tree}
-              selected={selected}
-              onToggle={toggleSelected}
-            />
+            {nodes.length > 0 ? (
+              <FileTree
+                nodes={data.tree}
+                selected={selected}
+                onToggle={toggleSelected}
+                onDownload={(file) => void batch.start([file])}
+                downloading={batch.state.running}
+              />
+            ) : (
+              <p className={styles.empty}>
+                {crawlFailed
+                  ? "This address could not be read. The scan log below says why."
+                  : "No files found. The address must show a public list of files, such as an “Index of” page."}
+              </p>
+            )}
           </div>
 
           <ScanLog log={data.log ?? []} />

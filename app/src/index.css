@@ -15,19 +15,21 @@
 }
 
 :root {
+  color-scheme: light dark;
   --color-fg: #0e0e10;
   --color-bg: #fafafa;
   --color-bg-subtle: #f0f0f0;
   --color-surface: #ffffff;
   --color-code-bg: #0e0e10;
   --color-border: #d4d4d8; /* Console: hairline, subtle */
+  --color-field-border: #71717a; /* fields and buttons: 3:1 on every surface */
   --color-grid: #e4e4e7; /* muted line for dense rows */
   --color-muted: #52525b;
   --color-text-muted: #52525b;
   --color-accent: #c800c8; /* magenta — darker in light for ink contrast */
   --color-accent-ink: #ffffff;
   --color-hover: #f0f0f0;
-  --color-danger: #dc2626;
+  --color-danger: #b91c1c;
   --color-warning: #b45309;
   --shadow: 0 1px 3px rgb(15 20 36 / 0.1), 0 1px 2px rgb(15 20 36 / 0.06);
   --radius: 4px;
@@ -44,6 +46,7 @@
     --color-surface: #18181b;
     --color-code-bg: #0e0e10;
     --color-border: #2e2e33; /* Console: hairline, subtle */
+    --color-field-border: #71717a;
     --color-grid: #2e2e33;
     --color-muted: #a1a1aa;
     --color-text-muted: #a1a1aa;
