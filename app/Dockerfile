@@ -19,7 +19,11 @@ RUN npm run build
 # ── Stage 3: production ────────────────────────────────────────────────────────────────────────────────────
 FROM deps AS production
 
-COPY --from=build /app/dist ./dist
+COPY --from=build --chown=node:node /app/dist ./dist
+
+# vite preview writes a temporary config next to its dependencies: only that folder is given to the user.
+RUN mkdir -p node_modules/.vite-temp && chown node:node /app node_modules/.vite-temp
+USER node
 
 EXPOSE 4173
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost:4173/ || exit 1

@@ -47,7 +47,9 @@ build-test-image: ## Build the in-container backend dev/test image (ruff, mypy, 
 	docker build --target test -t $(API_IMAGE):test .
 
 docker-test: build-test-image ## Run backend tests inside Docker
-	docker run --rm $(API_IMAGE):test
+	@# coverage.xml is written out even when a test fails; its container paths become the checkout paths SonarCloud reads.
+	docker run --rm -v "$(CURDIR)":/out $(API_IMAGE):test \
+		sh -c 'pytest -v; code=$$?; sed "s|<source>/app|<source>$(CURDIR)|" coverage.xml > /out/coverage.xml; exit $$code'
 
 docker-test-app: ## Run frontend tests inside Docker
 	docker build --target test -t $(APP_IMAGE):test ./app
