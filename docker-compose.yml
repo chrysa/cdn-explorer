@@ -7,7 +7,9 @@ services:
     environment:
       ALLOWED_ORIGINS: '["http://localhost:5173","http://localhost:8011"]'
       DEBUG: 'false'
-    network_mode: host
+    # The service has no login: published on the loopback interface by default.
+    ports:
+    - ${CDN_EXPLORER_BIND_ADDRESS:-127.0.0.1}:8000:8000
   frontend:
     build:
       args:
@@ -18,5 +20,5 @@ services:
       api:
         condition: service_healthy
     ports:
-    - 8011:80
+    - ${CDN_EXPLORER_BIND_ADDRESS:-127.0.0.1}:8011:80
 volumes: {}

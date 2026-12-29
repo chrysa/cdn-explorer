@@ -42,6 +42,10 @@ make docker-test-app # frontend tests in Docker
 make ci              # lint + typecheck + test (backend)
 ```
 
+The service has no login, so Compose publishes its ports on `127.0.0.1` only. Set
+`CDN_EXPLORER_BIND_ADDRESS` to another host address to change that, and control access
+in front of it.
+
 ## Layout
 
 | Path | Role |
@@ -58,4 +62,6 @@ make ci              # lint + typecheck + test (backend)
 - No database — stateless crawler, in-memory per request.
 - Crawl bounded to depth 5 / 500 nodes, same host only.
 - Download proxy: `http`/`https` schemes only, 50 MB per file.
+- Every outgoing request, redirects included (5 at most), goes only to public addresses.
+  URLs with credentials are refused, and proxy environment variables are ignored.
 - CORS restricted to configured origins (`api/config.py`).

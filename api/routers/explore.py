@@ -10,17 +10,16 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from api.config import settings
-from api.constants import DEFAULT_TIMEOUT_SECONDS, MAX_DOWNLOAD_BYTES, USER_AGENT
+from api.constants import MAX_DOWNLOAD_BYTES
 from api.crawler import crawl
 from api.schemas import ExploreRequest, ExploreResponse, FileNode
-from api.ssrf import SSRFError, validate_public_url
+from api.ssrf import SSRFError, public_client
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["explore"])
-
-_HEADERS = {"User-Agent": USER_AGENT}
 
 
 @router.post(
@@ -66,48 +65,85 @@ async def download(
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
+    client = public_client()
     try:
-        validate_public_url(url)
-    except SSRFError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    client = httpx.AsyncClient(headers=_HEADERS, timeout=DEFAULT_TIMEOUT_SECONDS, follow_redirects=True)
-    try:
-        response = await client.get(url)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
+        response = await _open_upstream(client, url)
+    except BaseException:
         await client.aclose()
-        raise HTTPException(status_code=502, detail=f"Upstream error: {exc}") from exc
-
-    content_length = response.headers.get("content-length")
-    if content_length and int(content_length) > MAX_DOWNLOAD_BYTES:
-        await client.aclose()
-        raise HTTPException(status_code=413, detail="File exceeds maximum allowed size (50 MB)")
+        raise
 
     filename = url.rstrip("/").split("/")[-1] or "download"
     content_type = response.headers.get("content-type", "application/octet-stream")
 
     async def _stream() -> AsyncGenerator[bytes]:
         total = 0
-        try:
-            async for chunk in response.aiter_bytes(chunk_size=8192):
-                total += len(chunk)
-                if total > MAX_DOWNLOAD_BYTES:
-                    # The 200 response has already begun, so no 413 can be sent
-                    # now. Raise instead of returning silently so the client
-                    # sees an aborted transfer rather than a truncated file that
-                    # looks complete.
-                    logger.warning("Download exceeded %d bytes, aborting stream: %s", MAX_DOWNLOAD_BYTES, url)
-                    raise RuntimeError("File exceeds maximum allowed size (50 MB)")
-                yield chunk
-        finally:
-            await client.aclose()
+        async for chunk in response.aiter_bytes(chunk_size=8192):
+            total += len(chunk)
+            if total > MAX_DOWNLOAD_BYTES:
+                # The 200 response has already begun, so no 413 can be sent
+                # now. Raise instead of returning silently so the client
+                # sees an aborted transfer rather than a truncated file that
+                # looks complete.
+                logger.warning("Download exceeded %d bytes, aborting stream: %s", MAX_DOWNLOAD_BYTES, url)
+                raise RuntimeError("File exceeds maximum allowed size (50 MB)")
+            yield chunk
 
-    return StreamingResponse(
+    return _UpstreamStreamingResponse(
         _stream(),
+        upstream=response,
+        client=client,
         media_type=content_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+class _UpstreamStreamingResponse(StreamingResponse):
+    """Streaming response that always closes the upstream, even if the body is never read."""
+
+    def __init__(
+        self,
+        content: AsyncGenerator[bytes],
+        *,
+        upstream: httpx.Response,
+        client: httpx.AsyncClient,
+        media_type: str,
+        headers: dict[str, str],
+    ) -> None:
+        super().__init__(content, media_type=media_type, headers=headers)
+        self._upstream = upstream
+        self._client = client
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            try:
+                await self._upstream.aclose()
+            finally:
+                await self._client.aclose()
+
+
+async def _open_upstream(client: httpx.AsyncClient, url: str) -> httpx.Response:
+    """Open *url* for streaming; the body is not read yet. Closes the response on error."""
+    try:
+        response = await client.send(client.build_request("GET", url), stream=True)
+    except (SSRFError, httpx.InvalidURL) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Upstream error: {exc}") from exc
+
+    try:
+        response.raise_for_status()
+        content_length = response.headers.get("content-length")
+        if content_length and int(content_length) > MAX_DOWNLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds maximum allowed size (50 MB)")
+    except httpx.HTTPError as exc:
+        await response.aclose()
+        raise HTTPException(status_code=502, detail=f"Upstream error: {exc}") from exc
+    except BaseException:
+        await response.aclose()
+        raise
+    return response
 
 
 def _flatten(nodes: list[FileNode]) -> Generator[FileNode]:

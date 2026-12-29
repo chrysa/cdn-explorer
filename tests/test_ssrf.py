@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
-from api.ssrf import SSRFError, validate_public_url
+from api.ssrf import SSRFError, check_url, resolve_public_addresses
+
+
+def validate_public_url(url: str) -> None:
+    """Apply the two checks a request goes through: URL shape, then addresses."""
+    parsed = httpx.URL(url)
+    check_url(parsed)
+    resolve_public_addresses(parsed.host, parsed.port or 443)
 
 
 def _resolve_to(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
@@ -27,7 +35,19 @@ def test_public_url_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
         "10.0.0.5",  # RFC 1918 private
         "192.168.1.10",  # RFC 1918 private
         "169.254.169.254",  # link-local / cloud metadata
+        "0.0.0.0",  # noqa: S104 - unspecified
+        "100.64.0.1",  # shared address space (CGNAT)
+        "224.0.0.1",  # multicast
+        "240.0.0.1",  # reserved
         "::1",  # IPv6 loopback
+        "::",  # IPv6 unspecified
+        "::ffff:127.0.0.1",  # IPv4-mapped loopback
+        "::ffff:10.0.0.5",  # IPv4-mapped private
+        "2002:7f00:1::",  # 6to4
+        "fc00::1",  # unique local
+        "fe80::1",  # IPv6 link-local
+        "fec0::1",  # site-local
+        "ff0e::1",  # IPv6 multicast
     ],
 )
 def test_private_ip_is_blocked(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
@@ -59,3 +79,14 @@ def test_mixed_public_and_private_is_blocked(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("api.ssrf.socket.getaddrinfo", _fake_getaddrinfo)
     with pytest.raises(SSRFError):
         validate_public_url("http://dns-rebind.example.com/")
+
+
+def test_public_ipv6_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    _resolve_to(monkeypatch, "2606:2800:220:1:248:1893:25c8:1946")
+    validate_public_url("https://cdn.example.com/file.pdf")
+
+
+@pytest.mark.parametrize("url", ["http://user:secret@cdn.example.com/", "http:///file.pdf"])
+def test_malformed_target_is_blocked(url: str) -> None:
+    with pytest.raises(SSRFError):
+        validate_public_url(url)

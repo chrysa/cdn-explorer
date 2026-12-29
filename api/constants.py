@@ -4,6 +4,7 @@ from typing import Final
 
 # HTTP
 DEFAULT_TIMEOUT_SECONDS: Final[int] = 15
+MAX_REDIRECTS: Final[int] = 5
 MAX_DEPTH: Final[int] = 5
 MAX_NODES: Final[int] = 500
 USER_AGENT: Final[str] = "cdn-explorer/1.0 (public resource crawler)"
