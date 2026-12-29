@@ -26,7 +26,8 @@ nodes) and the download proxy accepts only `http`/`https` with a 50 MB cap.
   - `main.py` — app factory, CORS, router include, `/health` probe.
   - `config.py` — settings (`DEMO_MODE`, Sentry, CORS origins).
   - `crawler.py` — directory-listing crawl / tree building.
-  - `ssrf.py` — SSRF guard (same-host, scheme checks).
+  - `ssrf.py` — the only outgoing HTTP client: every request, redirects included,
+    goes only to public addresses, and connects to the address that was checked.
   - `fixtures.py` — demo-mode fixture data.
   - `schemas.py`, `constants.py` — models and bounds.
   - `routers/explore.py` — `/api/explore` and download proxy routes.
@@ -52,10 +53,12 @@ nodes) and the download proxy accepts only `http`/`https` with a 50 MB cap.
 
 - **No persistent storage** — every crawl is per-request and in memory.
 - **External**: fetches the user-supplied public CDN/open-directory URL over
-  HTTP(S) via httpx (bounded, same-host, SSRF-guarded).
+  HTTP(S) via httpx (bounded, same-host links, public addresses only, at most
+  5 redirects, no credentials in URLs, environment proxies ignored).
 - **Sentry** — optional error tracking (`SENTRY_DSN`, off if blank).
 - **Env** (`.env.example`): `DEMO_MODE` (serve fixtures, no real CDN; shows a
-  DEMO banner), `SENTRY_DSN`, `ENVIRONMENT`, `RELEASE`.
+  DEMO banner), `CDN_EXPLORER_BIND_ADDRESS` (host address of the published
+  ports), `SENTRY_DSN`, `ENVIRONMENT`, `RELEASE`.
 
 ## Build & test
 
@@ -78,6 +81,8 @@ make pre-commit       # run pre-commit on all files
 make ci               # lint + typecheck + test
 ```
 
-Ports (prod compose): frontend `5173`, API `8010:8000`, `8011:80`.
+Ports: prod compose publishes the API on `8000` and the frontend on `8011`; the
+dev overlay adds the API on `8010` and the frontend on `5173`. All are bound to
+`CDN_EXPLORER_BIND_ADDRESS`, `127.0.0.1` by default because the service has no login.
 Frontend package scripts (`app/package.json`): `dev`, `build`
 (`tsc -b && vite build`), `test` (`vitest run --coverage`), `lint`, `typecheck`.

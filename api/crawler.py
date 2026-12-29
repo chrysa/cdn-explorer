@@ -12,19 +12,15 @@ from bs4 import BeautifulSoup, Tag
 from api.config import settings
 from api.constants import (
     ASSET_EXTENSIONS,
-    DEFAULT_TIMEOUT_SECONDS,
     DIRECTORY_LISTING_MARKERS,
     MAX_DEPTH,
     MAX_NODES,
-    USER_AGENT,
 )
 from api.fixtures import demo_crawl_result
 from api.schemas import FileNode
-from api.ssrf import SSRFError, validate_public_url
+from api.ssrf import SSRFError, public_client
 
 logger = logging.getLogger(__name__)
-
-_HEADERS = {"User-Agent": USER_AGENT}
 
 # Href values that represent parent / self directory navigation or non-HTTP links
 _SKIPPABLE_HREF_EXACT: frozenset[str] = frozenset({"/", "../", "./"})
@@ -226,11 +222,7 @@ async def crawl(root_url: str) -> tuple[list[FileNode], bool, list[str]]:
     seen: set[str] = set()
     log: list[str] = []
 
-    async with httpx.AsyncClient(
-        headers=_HEADERS,
-        timeout=DEFAULT_TIMEOUT_SECONDS,
-        follow_redirects=True,
-    ) as client:
+    async with public_client() as client:
         truncated = await _crawl_url(
             client=client,
             url=root_url,
@@ -250,18 +242,15 @@ async def _fetch(
     indent: str,
     log: list[str],
 ) -> httpx.Response | None:
-    """Validate *url* against the SSRF guard and fetch it. Returns None on failure."""
+    """Fetch *url* through the guarded client. Returns None on failure or refusal."""
     try:
-        validate_public_url(url)
+        response = await client.get(url)
+        response.raise_for_status()
     except SSRFError as exc:
         log.append(f"{indent}  ✗ blocked (SSRF): {exc}")
         logger.warning("Blocked non-public URL during crawl: %s (%s)", url, exc)
         return None
-
-    try:
-        response = await client.get(url)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         log.append(f"{indent}  ✗ {type(exc).__name__}: {exc}")
         logger.warning("HTTP error fetching %s: %s", url, exc)
         return None

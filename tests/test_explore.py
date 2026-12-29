@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import AsyncClient
 
 from api.schemas import FileNode
+from tests.fakes import FakeNet, http_response
 
 
 @pytest.mark.asyncio
@@ -94,54 +94,40 @@ async def test_download_blocks_private_target(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_download_success(client: AsyncClient) -> None:
-    mock_response = MagicMock()
-    mock_response.headers = {"content-type": "application/pdf", "content-length": "100"}
-    mock_response.raise_for_status = MagicMock()
+async def test_download_success(client: AsyncClient, fake_net: FakeNet) -> None:
+    fake_net.reply("93.184.216.34", http_response(body=b"pdf-content", headers={"Content-Type": "application/pdf"}))
 
-    async def _iter_bytes(chunk_size: int = 8192) -> AsyncGenerator[bytes]:
-        yield b"pdf-content"
-
-    mock_response.aiter_bytes = _iter_bytes
-
-    mock_client = AsyncMock()
-    mock_client.get = AsyncMock(return_value=mock_response)
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
-    mock_client.aclose = AsyncMock()
-
-    with patch("api.routers.explore.httpx.AsyncClient", return_value=mock_client):
-        response = await client.get("/api/download", params={"url": "https://cdn.example.com/file.pdf"})
+    response = await client.get("/api/download", params={"url": "https://cdn.example.com/file.pdf"})
 
     assert response.status_code == 200
+    assert response.content == b"pdf-content"
+    assert response.headers["content-type"] == "application/pdf"
+    assert fake_net.all_closed()
 
 
 @pytest.mark.asyncio
-async def test_download_upstream_error(client: AsyncClient) -> None:
-    import httpx as _httpx
-
-    mock_client = AsyncMock()
-    mock_client.get = AsyncMock(side_effect=_httpx.HTTPError("upstream down"))
-    mock_client.aclose = AsyncMock()
-
-    with patch("api.routers.explore.httpx.AsyncClient", return_value=mock_client):
-        response = await client.get("/api/download", params={"url": "https://cdn.example.com/file.pdf"})
+async def test_download_upstream_error(client: AsyncClient, fake_net: FakeNet) -> None:
+    # No reply is scripted for the address, so the connection fails.
+    response = await client.get("/api/download", params={"url": "https://cdn.example.com/file.pdf"})
 
     assert response.status_code == 502
 
 
 @pytest.mark.asyncio
-async def test_download_file_too_large(client: AsyncClient) -> None:
-    mock_response = MagicMock()
-    mock_response.headers = {"content-type": "application/pdf", "content-length": str(100 * 1024 * 1024)}
-    mock_response.raise_for_status = MagicMock()
-    mock_response.aclose = AsyncMock()
+async def test_download_upstream_status_error(client: AsyncClient, fake_net: FakeNet) -> None:
+    fake_net.reply("93.184.216.34", http_response(404))
 
-    mock_client = AsyncMock()
-    mock_client.get = AsyncMock(return_value=mock_response)
-    mock_client.aclose = AsyncMock()
+    response = await client.get("/api/download", params={"url": "https://cdn.example.com/file.pdf"})
 
-    with patch("api.routers.explore.httpx.AsyncClient", return_value=mock_client):
-        response = await client.get("/api/download", params={"url": "https://cdn.example.com/huge.iso"})
+    assert response.status_code == 502
+    assert fake_net.all_closed()
+
+
+@pytest.mark.asyncio
+async def test_download_file_too_large(client: AsyncClient, fake_net: FakeNet) -> None:
+    fake_net.reply("93.184.216.34", http_response(headers={"Content-Length": str(100 * 1024 * 1024)}))
+
+    response = await client.get("/api/download", params={"url": "https://cdn.example.com/huge.iso"})
 
     assert response.status_code == 413
+    assert fake_net.all_closed()
