@@ -19,7 +19,7 @@ export UID GID RUFF_CACHE_DIR MYPY_CACHE_DIR PYTHONPYCACHEPREFIX PYTEST_ADDOPTS
 
 .PHONY: help up up-dev down build test test-cov lint format typecheck pre-commit \
         install dev build-test-image docker-test docker-test-app docker-up \
-        docker-down ci logs clean
+        docker-down ci logs clean lock-check
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -47,7 +47,9 @@ build-test-image: ## Build the in-container backend dev/test image (ruff, mypy, 
 	docker build --target test -t $(API_IMAGE):test .
 
 docker-test: build-test-image ## Run backend tests inside Docker
-	docker run --rm $(API_IMAGE):test
+	@# coverage.xml is written out even when a test fails; its container paths become the checkout paths SonarCloud reads.
+	docker run --rm -v "$(CURDIR)":/out $(API_IMAGE):test \
+		sh -c 'pytest -v; code=$$?; sed "s|<source>/app|<source>$(CURDIR)|" coverage.xml > /out/coverage.xml; exit $$code'
 
 docker-test-app: ## Run frontend tests inside Docker
 	docker build --target test -t $(APP_IMAGE):test ./app
@@ -94,4 +96,7 @@ clean: ## Remove build artifacts
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov coverage.xml app/dist
 
 # ─── CI gate ────────────────────────────────────
-ci: lint typecheck test ## Run the full local gate (lint + typecheck + test)
+lock-check: ## Check uv.lock is up to date with pyproject.toml
+	uv lock --check
+
+ci: lock-check lint typecheck test ## Run the full local gate (lock-check + lint + typecheck + test)
