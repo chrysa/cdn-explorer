@@ -50,6 +50,18 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-compact.sh"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -90,6 +102,19 @@
           }
         ],
         "matcher": "Bash"
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/read_guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -108,6 +133,20 @@
           {
             "command": "sh -c 'f=\"$CLAUDE_PROJECT_DIR/.claude/ape/ape_hook.py\"; s=\"$CLAUDE_PROJECT_DIR/.claude/ape/ape-transform-v2.md\"; [ ! -f \"$f\" ] || python3 \"$f\" --spec \"$s\"'",
             "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-context.sh"
+            ],
+            "timeout": 10
           }
         ]
       }
@@ -141,17 +180,17 @@
       "Bash(rtk ruff check *)",
       "Bash(rtk ruff format *)",
       "Bash(rtk mypy *)",
-      "Bash(uv run pytest *)",
-      "Bash(uv run ruff *)",
-      "Bash(uv run mypy *)",
+      "Bash(rtk uv run pytest *)",
+      "Bash(rtk uv run ruff *)",
+      "Bash(rtk uv run mypy *)",
       "Bash(rtk uv sync *)",
       "Bash(rtk docker ps *)",
       "Bash(rtk docker images *)",
       "Bash(rtk docker compose ps *)",
       "Bash(rtk docker compose logs *)",
-      "Bash(docker compose config *)",
-      "Bash(docker compose up *)",
-      "Bash(docker compose down *)",
+      "Bash(rtk docker compose config *)",
+      "Bash(rtk docker compose up *)",
+      "Bash(rtk docker compose down *)",
       "Bash(rtk gh pr view *)",
       "Bash(rtk gh pr list *)",
       "Bash(rtk gh pr diff *)",
@@ -159,7 +198,15 @@
       "Bash(rtk gh issue view *)",
       "Bash(rtk gh issue list *)",
       "Bash(rtk gh run list *)",
-      "Bash(rtk gh run view *)"
+      "Bash(rtk gh run view *)",
+      "Bash(make build)",
+      "Bash(make format)",
+      "Bash(make help)",
+      "Bash(make lint)",
+      "Bash(make test)",
+      "Bash(make typecheck)",
+      "Bash(python -m pytest *)",
+      "Bash(mypy *)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -205,7 +252,23 @@
       "Bash(rtk docker push *)",
       "Bash(rtk npm publish *)",
       "Bash(rtk twine upload *)",
-      "Bash(rtk rm -rf *)"
+      "Bash(rtk rm -rf *)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose down *)",
+      "Bash(rtk docker compose up *)",
+      "Bash(rtk docker compose down *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(make dev *)",
+      "Bash(make down *)",
+      "Bash(make logs *)",
+      "Bash(make up *)",
+      "Bash(rtk git add *)",
+      "Bash(rtk git commit *)",
+      "Bash(rtk make dev *)",
+      "Bash(rtk make down *)",
+      "Bash(rtk make logs *)",
+      "Bash(rtk make up *)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -217,7 +280,6 @@
       "Read(~/.aws/**)",
       "Read(~/.kube/**)",
       "Read(~/.vault-token)",
-      "Read(!.env.example)",
       "Read(**/node_modules/**)",
       "Read(**/.venv/**)",
       "Read(**/__pycache__/**)",
@@ -228,7 +290,9 @@
       "Read(**/.next/**)",
       "Read(**/dist/**)",
       "Read(**/*.min.js)",
-      "Read(**/*.map)"
+      "Read(**/*.map)",
+      "Read(!.env.example)"
     ]
-  }
+  },
+  "model": "haiku"
 }
