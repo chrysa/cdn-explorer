@@ -40,6 +40,16 @@ make docker-test-app  # frontend tests in Docker
 - Download proxy capped at 50 MB per file
 - CORS restricted to configured origins
 
+## Documentation map
+
+Root docs (start here): `README.md` (overview + API), `ARCHITECTURE.md` (stack,
+layout, entrypoints), `DECISIONS.md` (local ADRs), `CONTRIBUTING.md`,
+`REQUIREMENTS.md` (REQ-PROD/REQ-TECH matrix), `SECURITY.md` (SSRF + download-proxy
+posture, residual risks), `TESTING.md` (suites + commands), `OBSERVABILITY.md`
+(health, Sentry, logs), `ROADMAP.md`, `GLOSSARY.md`. Generated context files
+(`handover.md`, `ai-instructions.md`, `context-map.json`, `llms-full.txt`) are
+produced by `scripts/gen_context_files.py` — do not hand-edit.
+
 ## Skills
 
 Shared skills from `shared-standards/.claude/skills/`:
