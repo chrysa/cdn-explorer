@@ -1,60 +1,28 @@
+---
+name: Mutation Testing
+
+# Weekly mutation score, computed by the shared mutmut 3 workflow.
+
 on:
   schedule:
-  - cron: 0 3 * * 1
+    - cron: "0 3 * * 1"
   workflow_dispatch:
     inputs:
       paths:
-        default: lifeos
-        description: 'Comma-separated paths to mutate (default: lifeos)'
+        description: "Comma-separated paths to mutate (default: api)"
         required: false
+        default: "api"
       threshold:
-        default: '70'
-        description: "Minimum mutation score (0\u2013100)"
+        description: "Minimum mutation score (0-100)"
         required: false
-env:
-  MUTATION_PATHS: ${{ github.event.inputs.paths || 'lifeos' }}
-  MUTATION_THRESHOLD: ${{ github.event.inputs.threshold || '70' }}
+        default: "70"
+
+permissions:
+  contents: read
+
 jobs:
   mutation:
-    name: Mutmut
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Set up uv
-      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      with:
-        version: '0.13.15'
-        python-version: '3.14'
-    - name: Install dependencies
-      run: uv sync --locked --extra dev
-    - id: mutmut
-      name: Run mutmut
-      run: "uv run --locked --with mutmut mutmut run \\\n  --paths-to-mutate \"${{ env.MUTATION_PATHS }}\" \\\n\
-        \  --runner \"uv run --locked --no-sync python -m pytest tests/ -x -q --no-header\" \\\n  --no-progress\
-        \ \\\n  || true\n"
-    - id: score
-      name: Compute mutation score
-      run: "KILLED=$(uv run --locked --with mutmut mutmut results 2>/dev/null | grep -c \"^Killed\" || echo 0)\n\
-        SURVIVED=$(uv run --locked --with mutmut mutmut results 2>/dev/null | grep -c \"^Survived\" || echo 0)\n\
-        TOTAL=$((KILLED + SURVIVED))\nif [ \"$TOTAL\" -eq 0 ]; then\n  echo \"score=100\"\
-        \ >> \"$GITHUB_OUTPUT\"\nelse\n  SCORE=$(( KILLED * 100 / TOTAL ))\n  echo\
-        \ \"score=$SCORE\" >> \"$GITHUB_OUTPUT\"\nfi\n{\n  echo \"killed=$KILLED\"\
-        \n  echo \"survived=$SURVIVED\"\n  echo \"total=$TOTAL\"\n} >> \"$GITHUB_OUTPUT\"\
-        \n"
-    - if: always()
-      name: Show surviving mutants
-      run: uv run --locked --with mutmut mutmut results || true
-    - name: Fail if score below threshold
-      run: "SCORE=${{ steps.score.outputs.score }}\nTHRESHOLD=${{ env.MUTATION_THRESHOLD\
-        \ }}\necho \"Mutation score: ${SCORE}% (threshold: ${THRESHOLD}%)\"\nif [\
-        \ \"$SCORE\" -lt \"$THRESHOLD\" ]; then\n  echo \"\u274C Mutation score ${SCORE}%\
-        \ is below threshold ${THRESHOLD}%\"\n  exit 1\nfi\necho \"\u2705 Mutation\
-        \ score ${SCORE}% meets threshold ${THRESHOLD}%\"\n"
-    - if: always()
-      name: Upload mutmut results
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: mutmut-results
-        path: .mutmut-cache
-        retention-days: 7
+    uses: chrysa/github-actions/.github/workflows/mutation-testing.yml@ebfb20b247b746809a35a1a3b43240af94c78dc2 # mutmut 3 support, after v1.12.0; move to the next release tag
+    with:
+      paths: ${{ inputs.paths || 'api' }}
+      threshold: ${{ inputs.threshold || '70' }}
