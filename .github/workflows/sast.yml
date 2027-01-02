@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
     call:
-        uses: chrysa/github-actions/.github/workflows/sast.yml@v1.10.0
+        uses: chrysa/github-actions/.github/workflows/sast.yml@v1.12.0
         with:
             source-dirs: "."
+            runner: ubuntu-latest

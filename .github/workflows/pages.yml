@@ -11,4 +11,4 @@ on:
 
 jobs:
     call:
-        uses: chrysa/github-actions/.github/workflows/pages.yml@v1.10.0
+        uses: chrysa/github-actions/.github/workflows/pages.yml@v1.12.0
